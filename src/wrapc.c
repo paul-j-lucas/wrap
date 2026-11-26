@@ -1283,8 +1283,29 @@ static void wait_for_child_processes( void ) {
  * false.
  */
 static bool wrap_dox_line( char const *line, FILE *fout ) {
+  char const *dox_line = line;
+
+  if ( opt_markdown ) {
+    //
+    // When wrapping Markdown, wrap(1) treats leading '>' as blockquote
+    // markers, so look past them for a Doxygen command, e.g.:
+    //
+    //      > @code
+    //
+    // Otherwise, '>' is an ordinary character and the line is not a command.
+    // Note that only the copy used for parsing skips the markers: line itself
+    // is still what gets written to fout.
+    //
+    for (;;) {
+      SKIP_CHARS( dox_line, " " );
+      if ( *dox_line != '>' )
+        break;
+      ++dox_line;
+    } // for
+  }
+
   char dox_cmd_name[ DOX_CMD_NAME_SIZE_MAX + 1 ];
-  if ( !dox_parse_cmd_name( line, dox_cmd_name ) )
+  if ( !dox_parse_cmd_name( dox_line, dox_cmd_name ) )
     return false;
 
   static dox_cmd_t const *prev_dox_cmd;

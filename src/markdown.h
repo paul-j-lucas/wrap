@@ -144,6 +144,8 @@ struct md_state {
   md_indent_t indent_hang;              ///< Hang-indent for lists.
   char        ol_c;                     ///< Ordered list character: `.` or `)`.
   md_ol_t     ol_num;                   ///< Ordered list number.
+  md_depth_t  quote_depth;              ///< How many `>` stripped from line.
+  md_indent_t quote_indent;             ///< Spaces (&le;3) before first `>`.
 };
 
 ////////// extern functions ///////////////////////////////////////////////////

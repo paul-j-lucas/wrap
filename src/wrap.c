@@ -102,13 +102,15 @@ static size_t       ipc_width;          ///< Deferred IPC line width.
 static bool         is_long_line;       ///< Line longer than line_width?
 static bool         is_preformatted;    ///< Passing through preformatted text?
 static size_t       line_width;         ///< Maximum width of a line.
+static md_depth_t   md_quote_depth;     ///< How many `>` deep.
+static md_indent_t  md_quote_indent;    ///< Spaces (&le;3) before first `>`.
 static size_t       nonws_no_wrap_range[2];
 static wregex_t     nonws_no_wrap_regex;
 static line_buf_t   output_buf;         ///< Output buffer.
 static size_t       output_len;         ///< Number of characters in output_buf.
 static size_t       output_width;       ///< Actual width of output_buf.
 static line_buf_t   proto_buf;          ///< Prototype buffer.
-static line_buf_t   proto_tws;          // prototype trailing whitespace, if any
+static line_buf_t   proto_tws;          ///< Prototype trailing whitespace.
 static size_t       put_spaces;         ///< Spaces to put between words.
 static bool         was_eos_char;       ///< Prev char an end-of-sentence char?
 
@@ -129,6 +131,8 @@ static bool         markdown_adjust( void );
 static void         markdown_reset( void );
 static void         put_lead_chars( void );
 static void         put_line( size_t, bool );
+static void         put_line_verbatim( void );
+static void         put_quote_chars( bool );
 static void         put_tabs_spaces( size_t, size_t );
 
 _Noreturn
@@ -161,6 +165,15 @@ NODISCARD
 static inline bool cp_is_para_delim( char32_t cp ) {
   return  opt_para_delims != NULL && cp_is_ascii( cp ) &&
           strchr( opt_para_delims, STATIC_CAST( int, cp ) ) != NULL;
+}
+
+/**
+ * Gets the current width for blockquote `>` characters.
+ *
+ * @return Returns said width.
+ */
+static inline size_t md_quote_width( void ) {
+  return md_quote_indent + 2 * md_quote_depth;
 }
 
 /**
@@ -752,7 +765,9 @@ static void init( int argc, char const *argv[] ) {
     // Therefore, we have to read only the first line in its entirety and peek
     // ahead to see if it ends with \r\n.
     //
-    opt_eol = is_windows_eol( input_buf, bytes_read ) ? EOL_WINDOWS : EOL_UNIX;
+    size_t const len = opt_markdown ? strlen( input_buf ) : bytes_read;
+    opt_eol = len > 0 && is_windows_eol( input_buf, len ) ?
+      EOL_WINDOWS : EOL_UNIX;
   }
 
   //
@@ -810,6 +825,39 @@ static bool markdown_adjust( void ) {
     md->indent_left, md->indent_hang, input_buf
   );
 
+  if ( md->quote_depth != md_quote_depth ) {
+    //
+    // The blockquote nesting depth changed: we're either entering or leaving a
+    // blockquote, e.g.:
+    //
+    //      Text before.
+    //      > Quoted text.
+    //      Text after.
+    //
+    // Any text still in output_buf was read before this line, so it belongs to
+    // the previous depth and has to be printed with the previous depth's
+    // markers.  Since quote_depth hasn't been updated yet (and
+    // markdown_parse() has already changed the line), flush first, then
+    // switch.
+    //
+    // Also, the Markdown parser started a new context (or restored the
+    // enclosing one) so forget the previous line type.
+    //
+    size_t const nl = consec_newlines;
+    consec_newlines = 0;                // don't let this emit a blank line
+    delimit_paragraph();
+    consec_newlines = nl;
+    prev_line_type = MD_NONE;
+    md_quote_depth = md->quote_depth;
+  }
+
+  //
+  // A change in indentation alone (e.g., `> a` then ` > b`) doesn't end the
+  // paragraph, so there's no flush: just use the indent of the current line
+  // from now on.
+  //
+  md_quote_indent = md->quote_indent;
+
   if ( prev_line_type != md->line_type ) {
     switch ( prev_line_type ) {
       case MD_CODE:
@@ -850,7 +898,7 @@ static bool markdown_adjust( void ) {
       // print the marker line as-is "behind wrap's back" so it won't be
       // wrapped.
       //
-      PUTS( input_buf );
+      put_line_verbatim();
       input_buf[0] = '\0';
     }
 
@@ -872,7 +920,7 @@ static bool markdown_adjust( void ) {
       //
       put_lead_chars();
       put_line( output_len, /*do_eol=*/true );
-      PUTS( input_buf );
+      put_line_verbatim();
       return false;
 
     case MD_DL:
@@ -893,7 +941,7 @@ static bool markdown_adjust( void ) {
         //
         put_tabs_spaces( /*tabs=*/0, md->indent_hang );
       }
-      line_width = opt_line_width - md->indent_left;
+      line_width = opt_line_width - md->indent_left - md_quote_width();
       opt_lead_spaces = md->indent_left;
       opt_hang_spaces = md->indent_hang;
       return true;
@@ -911,7 +959,7 @@ static bool markdown_adjust( void ) {
  * Resets variables affected by the Markdown parser.
  */
 static void markdown_reset( void ) {
-  line_width = opt_line_width;
+  line_width = opt_line_width - md_quote_width();
   opt_hang_spaces = opt_lead_spaces = 0;
 }
 
@@ -920,9 +968,14 @@ static void markdown_reset( void ) {
  */
 static void put_lead_chars( void ) {
   if ( proto_buf[0] != '\0' ) {
-    PRINTF( "%s%s", proto_buf, output_len > 0 ? proto_tws : "" );
+    PRINTF( "%s%s",
+      proto_buf,
+      (output_len > 0 || md_quote_depth > 0) ? proto_tws : ""
+    );
   }
-  else if ( output_len > 0 ) {
+  if ( md_quote_depth > 0 )
+    put_quote_chars( output_len > 0 );
+  if ( proto_buf[0] == '\0' && output_len > 0 ) {
     for ( size_t i = 0; i < opt_lead_tabs; ++i )
       PUTC( '\t' );
     for ( size_t i = 0; i < opt_lead_spaces; ++i )
@@ -945,6 +998,31 @@ static void put_line( size_t len, bool do_eol ) {
       put_eol();
   }
   output_len = output_width = 0;
+}
+
+/**
+ * Puts a line as-is "behind wrap's back".
+ */
+static void put_line_verbatim( void ) {
+  if ( md_quote_depth > 0 )
+    put_quote_chars( !is_blank_line( input_buf ) );
+  PUTS( input_buf );
+}
+
+/**
+ * Puts blockquote characters, if needed.
+ *
+ * @param put_space If `true`, prints a space after the last `>` so that text
+ * can follow; if `false`, prints nothing after it.
+ */
+static void put_quote_chars( bool put_space ) {
+  for ( size_t i = 0; i < md_quote_indent; ++i )
+    PUTC( ' ' );
+  for ( md_depth_t i = 0; i < md_quote_depth; ++i ) {
+    PUTC( '>' );
+    if ( put_space || i + 1 < md_quote_depth )
+      PUTC( ' ' );
+  } // for
 }
 
 /**
@@ -1092,7 +1170,7 @@ static void wipc_parse( char const **ppc ) {
           WIPC_CODE_NEW_LEADER, "%zu" WIPC_PARAM_SEP "%s",
           new_line_width, sep + 1
         );
-        line_width = opt_line_width = new_line_width;
+        line_width = opt_line_width = new_line_width - md_quote_width();
       }
       break;
 
@@ -1135,7 +1213,7 @@ static void wipc_send( char *msg ) {
     WIPC_SENDF( stdout, /*IPC_code=*/msg[0], "%s", msg + 1 );
     msg[0] = '\0';
     if ( ipc_width > 0 ) {
-      line_width = opt_line_width = ipc_width;
+      line_width = opt_line_width = ipc_width - md_quote_width();
       ipc_width = 0;
     }
   }

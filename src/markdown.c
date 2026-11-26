@@ -188,6 +188,12 @@ struct md_code_fence {
 /// Ordered list minimum indent.
 #define MD_OL_INDENT_MIN          3
 
+/// The maximum depth for blockquote `>` characters.
+#define MD_QUOTE_DEPTH_MAX        8
+
+/// Maximum indent for a blockquote `>` character.
+#define MD_QUOTE_INDENT_MAX       3
+
 /// Number of md_state objects to allocate by default.
 #define MD_STATE_ALLOC_DEFAULT    5
 
@@ -220,17 +226,20 @@ static char const *const HTML_BLOCK_ELEMENT[] = {
 
 ////////// local variables ////////////////////////////////////////////////////
 
-static html_state_t   curr_html_state;  ///< Current HTML state.
-static md_state_t    *md_stack;         ///< Global stack of Markdown states.
-static md_stack_pos_t md_stack_top;     ///< Top of \ref md_stack.
-static md_seq_t       next_seq_num;     ///< Next sequence number.
-static bool           prev_blank_line;  ///< Previous blank line.
+static md_code_fence_t  code_fence;       ///< Current code fence.
+static html_state_t     curr_html_state;  ///< Current HTML state.
+static md_depth_t       md_quote_depth;   ///< Current `>` depth.
+static md_stack_pos_t   md_quote_base[ MD_QUOTE_DEPTH_MAX + 1 ];
+static md_state_t      *md_stack;         ///< Global stack of Markdown states.
+static md_stack_pos_t   md_stack_top;     ///< Top of \ref md_stack.
+static md_seq_t         next_seq_num;     ///< Next sequence number.
+static bool             prev_blank_line;  ///< Previous blank line.
 
 /// Previous value for `code_fence_end` in markdown_parse().
-static bool           prev_code_fence_end;
+static bool             prev_code_fence_end;
 
 /// Previous value for `link_lable_has_title` in markdown_parse().
-static bool           prev_link_label_has_title;
+static bool             prev_link_label_has_title;
 
 ////////// local functions ////////////////////////////////////////////////////
 
@@ -246,6 +255,10 @@ static md_line_t      md_nested_within( void );
 
 NODISCARD
 static unsigned       md_ol_digits( md_ol_t );
+
+static void           md_renumber_ol( char*, md_ol_t, md_ol_t );
+static void           md_stack_pop( void );
+static void           md_stack_push( md_line_t, md_indent_t, md_indent_t );
 
 NODISCARD
 static char const*    skip_html_tag( char const*, bool* );
@@ -1017,172 +1030,14 @@ static unsigned md_ol_digits( md_ol_t n ) {
 }
 
 /**
- * Correctly numbers a Markdown ordered list by replacing whatever number is
- * present with \a new_n.
+ * Parses a line of Markdown text.
  *
- * @param s The null-terminated line starting with a Markdown ordered list
- * where \a s[0] is assumed to be a digit.  The line is renumbered in-place.
- * @param old_n The old nunber.
- * @param new_n The new number.
+ * @param s The null-terminated string to parse.
+ * @return Returns a pointer to the current Markdown state.
  */
-static void md_renumber_ol( char *s, md_ol_t old_n, md_ol_t new_n ) {
-  assert( s != NULL );
-  if ( new_n != old_n ) {
-    size_t const s_len = strlen( s );
-    size_t const old_digits = md_ol_digits( old_n );
-
-    // convert new_n to a string
-    char new_buf[11];                   // enough for sizeof(md_ol_t) == 4
-    int const new_len = snprintf( new_buf, sizeof new_buf, "%u", new_n );
-    PERROR_EXIT_IF( new_len < 0, EX_IOERR );
-    size_t const new_digits = STATIC_CAST( size_t, new_len );
-    assert( new_digits < sizeof new_buf );
-
-    // ensure there's the exact right amount of space for new_n
-    if ( old_digits < new_digits )
-      memmove( s+2, s+1, s_len - old_digits + 1 );
-    else if ( old_digits > new_digits )
-      memmove( s+1, s+2, s_len - old_digits + 1 );
-
-    // copy new_n into place
-    memcpy( s, new_buf, new_digits );
-  }
-}
-
-/**
- * Skips past the end of the current HTML (or XML) tag.
- *
- * @param s A pointer to within the text of an HTML (or XML) tag.
- * @param is_end_tag A pointer to a `bool`: if `true` we are skipping an end
- * tag; if `false`, set to `true` if the tag is an XML end tag on return.
- * @return Returns a pointer to just past the closing '>' of the tag or a
- * pointer to an empty string if \a s is not an HTML (or XML) tag.
- */
-NODISCARD
-static char const* skip_html_tag( char const *s, bool *is_end_tag ) {
-  assert( s != NULL );
-  assert( is_end_tag != NULL );
-
-  if ( *s == '<' ) {
-    //
-    // If we're starting at the very beginning of the tag, we don't yet know
-    // whether it's an end tag, so ignore whatever value we were passed in.
-    //
-    *is_end_tag = false;
-  }
-
-  char quote = '\0';
-  for ( ; *s != '\0'; ++s ) {
-    if ( quote != '\0' ) {              // ignore everything ...
-      if ( *s == quote )                // ... until matching quote
-        quote = '\0';
-    } else {
-      switch ( *s ) {
-        case '"':
-        case '\'':
-          if ( *is_end_tag )            // quotes illegal in end tag
-            return "";
-          quote = *s;                   // start ignoring everything
-          break;
-        case '/':                       // </tag> or <tag/>
-          if ( *is_end_tag )            // invalid: more than one '/'
-            return "";
-          *is_end_tag = true;
-          FALLTHROUGH;
-        case '>':                       // found closing '>'
-          return ++s;
-      } // switch
-    }
-  } // for
-  return s;
-}
-
-/**
- * Pops a Markdown state from the stack.
- */
-static void md_stack_pop( void ) {
-  MD_DEBUG( "%s()\n", __func__ );
-  assert( !md_stack_empty() );
-  --md_stack_top;
-}
-
-/**
- * Pushes a new Markdown state onto the stack.
- *
- * @param line_type The type of line.
- * @param indent_left The left indent (in spaces).
- * @param indent_hang The indent relative to \a indent_left for a hang-indent.
- */
-static void md_stack_push( md_line_t line_type, md_indent_t indent_left,
-                           md_indent_t indent_hang ) {
-  static size_t md_stack_capacity = 0;
-
-  MD_DEBUG(
-    "%s(): T=%c L=%u H=%u\n",
-    __func__, line_type, indent_left, indent_hang
-  );
-
-  ++md_stack_top;
-  if ( md_stack_capacity == 0 ) {
-    md_stack_capacity = MD_STATE_ALLOC_DEFAULT;
-    md_stack = MALLOC( md_state_t, md_stack_capacity );
-  }
-  else if ( STATIC_CAST( size_t, md_stack_top ) >= md_stack_capacity ) {
-    md_stack_capacity += MD_STATE_ALLOC_INCREMENT;
-    REALLOC( md_stack, md_stack_capacity );
-  }
-  PERROR_EXIT_IF( md_stack == NULL, EX_OSERR );
-
-  md_state_t *const top = &MD_TOP;
-  *top = (md_state_t){
-    .line_type   = line_type,
-    .seq_num     = ++next_seq_num,
-    .depth       = md_stack_size() > 0 ? md_stack_size() - 1 : 0,
-    .indent_left = indent_left,
-    .indent_hang = indent_hang,
-    .ol_c        = '\0',
-    .ol_num      = 0
-  };
-}
-
-/**
- * Compares two string pointers by comparing the string pointed to.
- *
- * @param i_sptr The first string pointer to compare.
- * @param j_sptr The first string pointer to compare.
- * @return Returns a number less than 0, 0, or greater than 0 if \a *i_sptr is
- * less than, equal to, or greater than \a *j_sptr, respectively.
- */
-NODISCARD
-static int str_ptr_cmp( char const **i_sptr, char const **j_sptr ) {
-  return strcmp( *i_sptr, *j_sptr );
-}
-
-////////// extern functions ///////////////////////////////////////////////////
-
-void markdown_init( void ) {
-  RUN_ONCE ATEXIT( &markdown_cleanup );
-
-  curr_html_state = HTML_NONE;
-  prev_code_fence_end = false;
-  prev_link_label_has_title = false;
-  //
-  // We have to start out prev_blank_line = true because if a "---" occurs as
-  // the first line, there is no text line before it so it must be a horizontal
-  // rule and not a Setext 2nd-level header.
-  //
-  prev_blank_line = true;
-  //
-  // Initialize the stack so that it always contains at least one element.
-  //
-  md_stack_top = -1;
-  md_stack_push( MD_TEXT, 0, 0 );
-}
-
-md_state_t const* markdown_parse( char *s ) {
+static md_state_t* md_parse_line( char *s ) {
   assert( s != NULL );
 
-  static md_code_fence_t code_fence;
   md_indent_t indent_left;
   char *const nws = first_non_whitespace( s, &indent_left );
 
@@ -1515,6 +1370,312 @@ md_state_t const* markdown_parse( char *s ) {
   } // switch
 
   return &MD_TOP;
+}
+
+/**
+ * Changes the current blockquote depth.
+ *
+ * @remarks
+ * @parblock
+ * Each blockquote level is a separate Markdown parsing context that lives on
+ * the same \ref md_stack above the enclosing level's elements.  For example,
+ * given:
+ *
+ *      - A list item.
+ *
+ *        > A quote within the item.
+ *
+ *        More of the item.
+ *
+ * the list state is kept while the quote is parsed in its own context, and is
+ * restored when the quote ends so the final line is still part of the list
+ * item.
+ *
+ *  + When _entering_ levels, a fresh context is started for each new level by
+ *    recording its base in \ref md_quote_base and pushing an initial #MD_TEXT
+ *    state.
+ *
+ *  + When _leaving_ levels, the stack is cut back to just below the base of
+ *    each level left, discarding whatever state was in it and restoring the
+ *    enclosing level's state exactly as it was.
+ *
+ * In either case, \ref curr_html_state is reset and the next line is treated
+ * as if it follows a blank line since a blockquote boundary is also a block
+ * boundary.  (An HTML block can't be in progress at a boundary because
+ * md_quote_strip() doesn't strip markers beyond the current depth while one
+ * is.)
+ * @endparblock
+ *
+ * @param new_depth The new nesting depth.  It must be &le;
+ * #MD_QUOTE_DEPTH_MAX.  If it equals the current depth, does nothing.
+ *
+ * @sa md_quote_strip()
+ */
+static void md_quote_change( md_depth_t new_depth ) {
+  if ( new_depth == md_quote_depth )
+    return;
+  while ( md_quote_depth > new_depth ) {        // leaving: restore outer ctx
+    md_stack_top = md_quote_base[ md_quote_depth-- ] - 1;
+  }
+  while ( md_quote_depth < new_depth ) {        // entering: fresh ctx
+    md_quote_base[ ++md_quote_depth ] = md_stack_top + 1;
+    md_stack_push( MD_TEXT, 0, 0 );
+  }
+  curr_html_state = HTML_NONE;
+  prev_blank_line = true;                       // a quote edge is a block edge
+}
+
+/**
+ * Strips leading blockquote markers from a line.
+ *
+ * @remarks
+ * @parblock
+ * Per [CommonMark](https://spec.commonmark.org/0.31.2/#block-quotes), a marker
+ * is a `>` that is preceded by at most #MD_QUOTE_INDENT_MAX spaces and
+ * followed by an optional single space.  Markers may be nested, e.g., `> >
+ * text`, `>> text`, or `> > text`.  For example:
+ *
+ * | \a s              | Returns | \a *pindent | \a s afterwards |
+ * |-------------------|:-------:|:-----------:|-----------------|
+ * | `"> text\n"`      | 1       | 0           | `"text\n"`      |
+ * | `"   >> text\n"`  | 2       | 3           | `"text\n"`      |
+ * | `">     code\n"`  | 1       | 0           | `"    code\n"`  |
+ * | `"    > code\n"`  | 0       | 0           | unchanged       |
+ *
+ * Only the one optional space after a marker is removed so that any additional
+ * indentation is preserved because Markdown relies on it, e.g., for code
+ * blocks within the quote (the third row above).
+ *
+ * The line is modified _in place_ by shifting the remaining text to the left,
+ * so it becomes shorter and any length previously obtained for it is stale.
+ * The line's end-of-line characters are preserved.
+ * @endparblock
+ *
+ * @param s The null-terminated line to strip.  It is modified only if at least
+ * one marker is stripped.
+ * @param max_depth The maximum number of markers to strip.  Any further `>`
+ * are left in \a s as ordinary text.  This is less than the number of markers
+ * on the line when inside a fenced code block or HTML block where only the
+ * markers belonging to the current blockquote levels are markers.  If 0,
+ * nothing is stripped.
+ * @param pindent A pointer to receive the number of spaces that preceded the
+ * first marker; it is set to 0 if no markers were stripped.
+ * @return Returns the number of markers stripped.
+ *
+ * @sa md_quote_change()
+ */
+NODISCARD
+static md_depth_t md_quote_strip( char *s, md_depth_t max_depth,
+                                  md_indent_t *pindent ) {
+  *pindent = 0;
+  if ( max_depth == 0 )
+    return 0;
+
+  size_t const indent = strspn( s, " " );
+  if ( indent > MD_QUOTE_INDENT_MAX || s[ indent ] != '>' )
+    return 0;
+
+  char const *p = s + indent;
+  md_depth_t depth = 0;
+
+  for (;;) {
+    ++depth;
+    if ( *++p == ' ' )
+      ++p;                              // skip one optional space
+
+    size_t const ns = strspn( p, " " );
+    if ( depth == max_depth || ns > MD_QUOTE_INDENT_MAX || p[ ns ] != '>' )
+      break;
+
+    p += ns;
+  } // for
+
+  *pindent = indent;
+  memmove( s, p, strlen( p ) + 1 );
+  return depth;
+}
+
+/**
+ * Correctly numbers a Markdown ordered list by replacing whatever number is
+ * present with \a new_n.
+ *
+ * @param s The null-terminated line starting with a Markdown ordered list
+ * where \a s[0] is assumed to be a digit.  The line is renumbered in-place.
+ * @param old_n The old nunber.
+ * @param new_n The new number.
+ */
+static void md_renumber_ol( char *s, md_ol_t old_n, md_ol_t new_n ) {
+  assert( s != NULL );
+  if ( new_n != old_n ) {
+    size_t const s_len = strlen( s );
+    size_t const old_digits = md_ol_digits( old_n );
+
+    // convert new_n to a string
+    char new_buf[11];                   // enough for sizeof(md_ol_t) == 4
+    int const new_len = snprintf( new_buf, sizeof new_buf, "%u", new_n );
+    PERROR_EXIT_IF( new_len < 0, EX_IOERR );
+    size_t const new_digits = STATIC_CAST( size_t, new_len );
+    assert( new_digits < sizeof new_buf );
+
+    // ensure there's the exact right amount of space for new_n
+    if ( old_digits < new_digits )
+      memmove( s+2, s+1, s_len - old_digits + 1 );
+    else if ( old_digits > new_digits )
+      memmove( s+1, s+2, s_len - old_digits + 1 );
+
+    // copy new_n into place
+    memcpy( s, new_buf, new_digits );
+  }
+}
+
+/**
+ * Pops a Markdown state from the stack.
+ */
+static void md_stack_pop( void ) {
+  MD_DEBUG( "%s()\n", __func__ );
+  assert( !md_stack_empty() );
+  --md_stack_top;
+}
+
+/**
+ * Pushes a new Markdown state onto the stack.
+ *
+ * @param line_type The type of line.
+ * @param indent_left The left indent (in spaces).
+ * @param indent_hang The indent relative to \a indent_left for a hang-indent.
+ */
+static void md_stack_push( md_line_t line_type, md_indent_t indent_left,
+                           md_indent_t indent_hang ) {
+  static size_t md_stack_capacity = 0;
+
+  MD_DEBUG(
+    "%s(): T=%c L=%u H=%u\n",
+    __func__, line_type, indent_left, indent_hang
+  );
+
+  ++md_stack_top;
+  if ( md_stack_capacity == 0 ) {
+    md_stack_capacity = MD_STATE_ALLOC_DEFAULT;
+    md_stack = MALLOC( md_state_t, md_stack_capacity );
+  }
+  else if ( STATIC_CAST( size_t, md_stack_top ) >= md_stack_capacity ) {
+    md_stack_capacity += MD_STATE_ALLOC_INCREMENT;
+    REALLOC( md_stack, md_stack_capacity );
+  }
+  PERROR_EXIT_IF( md_stack == NULL, EX_OSERR );
+
+  md_state_t *const top = &MD_TOP;
+  *top = (md_state_t){
+    .line_type   = line_type,
+    .seq_num     = ++next_seq_num,
+    .depth       = md_stack_size() > 0 ? md_stack_size() - 1 : 0,
+    .indent_left = indent_left,
+    .indent_hang = indent_hang,
+    .ol_c        = '\0',
+    .ol_num      = 0
+  };
+}
+
+/**
+ * Skips past the end of the current HTML (or XML) tag.
+ *
+ * @param s A pointer to within the text of an HTML (or XML) tag.
+ * @param is_end_tag A pointer to a `bool`: if `true` we are skipping an end
+ * tag; if `false`, set to `true` if the tag is an XML end tag on return.
+ * @return Returns a pointer to just past the closing '>' of the tag or a
+ * pointer to an empty string if \a s is not an HTML (or XML) tag.
+ */
+NODISCARD
+static char const* skip_html_tag( char const *s, bool *is_end_tag ) {
+  assert( s != NULL );
+  assert( is_end_tag != NULL );
+
+  if ( *s == '<' ) {
+    //
+    // If we're starting at the very beginning of the tag, we don't yet know
+    // whether it's an end tag, so ignore whatever value we were passed in.
+    //
+    *is_end_tag = false;
+  }
+
+  char quote = '\0';
+  for ( ; *s != '\0'; ++s ) {
+    if ( quote != '\0' ) {              // ignore everything ...
+      if ( *s == quote )                // ... until matching quote
+        quote = '\0';
+    } else {
+      switch ( *s ) {
+        case '"':
+        case '\'':
+          if ( *is_end_tag )            // quotes illegal in end tag
+            return "";
+          quote = *s;                   // start ignoring everything
+          break;
+        case '/':                       // </tag> or <tag/>
+          if ( *is_end_tag )            // invalid: more than one '/'
+            return "";
+          *is_end_tag = true;
+          FALLTHROUGH;
+        case '>':                       // found closing '>'
+          return ++s;
+      } // switch
+    }
+  } // for
+  return s;
+}
+
+/**
+ * Compares two string pointers by comparing the string pointed to.
+ *
+ * @param i_sptr The first string pointer to compare.
+ * @param j_sptr The first string pointer to compare.
+ * @return Returns a number less than 0, 0, or greater than 0 if \a *i_sptr is
+ * less than, equal to, or greater than \a *j_sptr, respectively.
+ */
+NODISCARD
+static int str_ptr_cmp( char const **i_sptr, char const **j_sptr ) {
+  return strcmp( *i_sptr, *j_sptr );
+}
+
+////////// extern functions ///////////////////////////////////////////////////
+
+void markdown_init( void ) {
+  RUN_ONCE ATEXIT( &markdown_cleanup );
+
+  curr_html_state = HTML_NONE;
+  prev_code_fence_end = false;
+  prev_link_label_has_title = false;
+  //
+  // We have to start out prev_blank_line = true because if a "---" occurs as
+  // the first line, there is no text line before it so it must be a horizontal
+  // rule and not a Setext 2nd-level header.
+  //
+  prev_blank_line = true;
+  //
+  // Initialize the stack so that it always contains at least one element.
+  //
+  md_stack_top = -1;
+  md_stack_push( MD_TEXT, 0, 0 );
+}
+
+md_state_t const* markdown_parse( char *s ) {
+  assert( s != NULL );
+  //
+  // Inside a fenced code block or HTML block, only the markers belonging to
+  // the current quote level are markers; any further '>' is literal content.
+  //
+  bool const literal = (md_top_is( MD_CODE ) && code_fence.cf_c != '\0') ||
+                       md_top_is( MD_HTML_BLOCK );
+  md_indent_t quote_indent;
+  md_depth_t const quote_depth = md_quote_strip(
+    s, literal ? md_quote_depth : MD_QUOTE_DEPTH_MAX, &quote_indent
+  );
+  md_quote_change( quote_depth );
+
+  md_state_t *const md = md_parse_line( s );
+  md->quote_depth  = quote_depth;
+  md->quote_indent = quote_indent;
+  return md;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
