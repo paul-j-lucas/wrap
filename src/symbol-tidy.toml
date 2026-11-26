@@ -1,0 +1,96 @@
+##
+#       wrap -- text reformatter
+#       src/symbol-tidy.am
+#
+#       Copyright (C) 2026  Paul J. Lucas
+#
+#       This program is free software: you can redistribute it and/or modify
+#       it under the terms of the GNU General Public License as published by
+#       the Free Software Foundation, either version 3 of the License, or
+#       (at your option) any later version.
+#
+#       This program is distributed in the hope that it will be useful,
+#       but WITHOUT ANY WARRANTY; without even the implied warranty of
+#       MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#       GNU General Public License for more details.
+#
+#       You should have received a copy of the GNU General Public License
+#       along with this program.  If not, see <http://www.gnu.org/licenses/>.
+##
+
+##
+# Symbol-tidy configuration file.
+# See <https://github.com/paul-j-lucas/symbol-tidy>
+##
+
+[symbol-tidy]
+ignore-paths = [
+  "config.h"
+]
+
+[options.h]
+ignore-symbols = [
+  "OPT_ALIAS",
+  "OPT_ALIGN_COLUMN",
+  "OPT_ALL_NEWLINES_DELIMIT",
+  "OPT_BLOCK_REGEX",
+  "OPT_COMMENT_CHARS",
+  "OPT_CONFIG",
+  "OPT_DOT_IGNORE",
+  "OPT_DOXYGEN",
+  "OPT_ENABLE_IPC",
+  "OPT_EOL",
+  "OPT_EOS_DELIMIT",
+  "OPT_EOS_SPACES",
+  "OPT_FILE",
+  "OPT_FILE_NAME",
+  "OPT_HANG_SPACES",
+  "OPT_HANG_TABS",
+  "OPT_HELP",
+  "OPT_INDENT_SPACES",
+  "OPT_INDENT_TABS",
+  "OPT_LEAD_SPACES",
+  "OPT_LEAD_STRING",
+  "OPT_LEAD_TABS",
+  "OPT_MARKDOWN",
+  "OPT_MIRROR_SPACES",
+  "OPT_MIRROR_TABS",
+  "OPT_NO_HYPHEN",
+  "OPT_NO_NEWLINES_DELIMIT",
+  "OPT_NO_READ_CONFIG",
+  "OPT_OUTPUT",
+  "OPT_PARA_CHARS",
+  "OPT_PROTOTYPE",
+  "OPT_TAB_SPACES",
+  "OPT_TITLE_LINE",
+  "OPT_VERSION",
+  "OPT_WHITESPACE_DELIMIT",
+  "OPT_WIDTH",
+]
+
+[options.c]
+ignore-symbols = [
+  "PUT_CONFIG_OPT"
+]
+
+[util.h]
+ignore-symbols = [
+  "CHARIFY_0", "CHARIFY_1", "CHARIFY_2", "CHARIFY_3", "CHARIFY_4",
+  "CHARIFY_5", "CHARIFY_6", "CHARIFY_7", "CHARIFY_8", "CHARIFY_9",
+  "CHARIFY_A", "CHARIFY_B", "CHARIFY_C", "CHARIFY_D", "CHARIFY_E",
+  "CHARIFY_F", "CHARIFY_G", "CHARIFY_H", "CHARIFY_I", "CHARIFY_J",
+  "CHARIFY_K", "CHARIFY_L", "CHARIFY_M", "CHARIFY_N", "CHARIFY_O",
+  "CHARIFY_P", "CHARIFY_Q", "CHARIFY_R", "CHARIFY_S", "CHARIFY_T",
+  "CHARIFY_U", "CHARIFY_V", "CHARIFY_W", "CHARIFY_X", "CHARIFY_Y",
+  "CHARIFY_Z", "CHARIFY__", "CHARIFY_a", "CHARIFY_b", "CHARIFY_c",
+  "CHARIFY_d", "CHARIFY_e", "CHARIFY_f", "CHARIFY_g", "CHARIFY_h",
+  "CHARIFY_i", "CHARIFY_j", "CHARIFY_k", "CHARIFY_l", "CHARIFY_m",
+  "CHARIFY_n", "CHARIFY_o", "CHARIFY_p", "CHARIFY_q", "CHARIFY_r",
+  "CHARIFY_s", "CHARIFY_t", "CHARIFY_u", "CHARIFY_v", "CHARIFY_w",
+  "CHARIFY_x", "CHARIFY_y", "CHARIFY_z",
+]
+
+[strrspn]
+ignore-unneeded-extern = true
+
+# vim:se et sw=2 ts=2:

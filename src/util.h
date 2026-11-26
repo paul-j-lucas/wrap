@@ -583,11 +583,6 @@ typedef int (*bsearch_cmp_fn_t)( void const *i_data, void const *j_data );
 // extern variables
 extern char const  *prog_name;          ///< Program name.
 
-/**
- * Whitespace characters.
- */
-extern char const WS_CHARS[];
-
 ////////// extern functions ///////////////////////////////////////////////////
 
 /**

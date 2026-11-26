@@ -36,15 +36,16 @@
 // standard
 #include <assert.h>
 #include <ctype.h>
-#include <limits.h>                     /* for PATH_MAX */
-#include <signal.h>                     /* for kill() */
+#include <limits.h>                     /* PATH_MAX */
+#include <signal.h>                     /* kill() */
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>                     /* for exit() */
-#include <string.h>                     /* for str...() */
-#include <sys/wait.h>                   /* for wait() */
+#include <stdlib.h>                     /* exit() */
+#include <string.h>                     /* str...() */
+#include <sys/types.h>                  /* pid_t */
+#include <sys/wait.h>                   /* wait() */
 #include <sysexits.h>
-#include <unistd.h>                     /* for close(), fork(), ... */
+#include <unistd.h>                     /* close(), fork(), ... */
 
 /*
  * Uncomment the line below to debug read_source_write_wrap() (RSWW) by not
@@ -192,12 +193,6 @@ NODISCARD
 static bool         is_block_comment( char const* );
 
 NODISCARD
-static char const*  is_line_comment( char const* );
-
-NODISCARD
-static char const*  is_terminated_comment( char* );
-
-NODISCARD
 static size_t       prefix_span( char const* );
 
 static void         read_prototype( void );
@@ -216,9 +211,6 @@ static char*        skip_n( char*, size_t );
 
 NODISCARD
 static size_t       strlen_no_eol( char const* );
-
-NODISCARD
-static char const*  str_status( int );
 
 NODISCARD
 static size_t       str_width( char const* );

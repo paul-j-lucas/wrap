@@ -44,8 +44,6 @@
 #include <sysexits.h>
 #include <unistd.h>                     /* for close(2), getpid(3) */
 
-char const WS_CHARS[] = " \n\t\r\f\v";
-
 /// @endcond
 
 /**

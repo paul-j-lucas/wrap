@@ -53,8 +53,6 @@
 
 ///////////////////////////////////////////////////////////////////////////////
 
-#define WIPC_DEFER(BUF,SIZE,CODE) WPIC_DEFERF( BUF, SIZE, CODE, "%c", '\n' )
-
 #define WIPC_DEFERF(BUF,SIZE,CODE,FORMAT,...) \
   snprintf( (BUF), (SIZE), ("%c" FORMAT), (CODE), __VA_ARGS__ )
 
