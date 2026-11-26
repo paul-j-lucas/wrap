@@ -22,11 +22,14 @@ ACLOCAL_AMFLAGS = -I m4
 SUBDIRS = lib src man test
 
 EXTRA_DIST =	bootstrap \
+		Doxygen-pjl.css \
 		Doxyfile \
+		Doxygen.sed \
 		m4/gnulib-cache.m4 \
 		m4/update_m4.sh \
 		makedoc.sh \
-		README.md
+		README.md \
+		src/include-tidy.toml
 
 DOCS_DIR =	docs
 

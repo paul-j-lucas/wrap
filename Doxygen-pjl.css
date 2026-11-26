@@ -1,0 +1,77 @@
+/*
+**      PJL Doxygen CSS
+**      Doxygen-pjl.css
+**
+**      Copyright (C) 2021-2026  Paul J. Lucas
+**
+**      This program is free software: you can redistribute it and/or modify
+**      it under the terms of the GNU General Public License as published by
+**      the Free Software Foundation, either version 3 of the License, or
+**      (at your option) any later version.
+**
+**      This program is distributed in the hope that it will be useful,
+**      but WITHOUT ANY WARRANTY; without even the implied warranty of
+**      MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**      GNU General Public License for more details.
+**
+**      You should have received a copy of the GNU General Public License
+**      along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+/* Make some of Doxygen's CSS look better. */
+
+/* enum list. */
+.el {
+  font-family: var(--font-family-monospace);
+}
+
+/* enum, struct members. */
+.fieldname {
+  font-family: var(--font-family-monospace);
+}
+
+/* struct members. */
+.memItemLeft, .memItemRight, .memname, .memtitle {
+  font-family: var(--font-family-monospace);
+}
+
+/* Parameter names & types. */
+.paramname, .paramtype {
+  font-family: var(--font-family-monospace);
+  font-style: normal;
+}
+
+/* Put additional space between parameter name and description. */
+.params .paramname {
+  padding-right: 1em;
+}
+
+/* Make blockquotes inside @note match the note's background */
+dl.note blockquote.doxtable {
+  background-color: var(--note-color-bg);
+  border-left-color: var(--note-color-hl);
+}
+
+/* Make "Remarks" section look like it used to. */
+dl.remark {
+  background: var(--page-background-color);
+  border-left: 0;
+  border-radius: 0;
+  color: var(--page-foreground-color);
+  margin: 0 0;
+  padding: 0;
+}
+
+dl.remark dt {
+  color: var(--page-foreground-color);
+}
+
+dl.remark dd {
+  margin-left: 42px;
+}
+
+dl.remark .tt {
+  background: none;
+}
+
+/* vim:set et sw=2 ts=2: */
