@@ -1,3 +1,10 @@
+2026-11-26  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * markdown.c, markdown.h, wrap.c, wrapc.c: Can now wrap Markdown blockquotes
+     (`>`) inside comments.
+   * src/Makefile.am, config_file.c, symbol-tidy.toml, util.c, util.h, wrap.c,
+     wrapc.c: Added symbol-tidy.
+
 2026-11-01  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
    * configure.ac, alias.c, cc_map.c, markdown.c, pattern.c, util.c, util.h:
