@@ -812,8 +812,8 @@ static bool is_block_comment( char const *s ) {
  *      # This is another terminated comment. #
  *
  * Note that the second example is merely "visually" terminated and not
- * lexically terminated since languages that use a single \c '#' for comments
- * use them to mean from the \c '#' until the end of the line.
+ * lexically terminated since languages that use a single `'#'` for comments
+ * use them to mean from the `'#'` until the end of the line.
  *
  * @param s The newline- and null-terminated string to check.
  * @return Returns a pointer to the start of the terminating comment delimiter
@@ -916,8 +916,8 @@ static char const* is_terminated_comment( char *s ) {
 
 /**
  * Spans the initial part of \a s for the prefix "prototype."  The prefix is
- * defined as \c ^{WS}*{CC}*{WS}* where \c WS is whitespace and \c CC are
- * comment delimiter characters.
+ * defined as `^{WS}*{CC}*{WS}*` where `WS` is whitespace and `CC` are comment
+ * delimiter characters.
  *
  * @param s The string to span.
  * @return Returns the length of the prototype.

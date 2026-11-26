@@ -54,7 +54,7 @@ static int const WRAP_REGEX_COMPILE_FLAGS = REG_EXTENDED;
 ////////// inline functions ///////////////////////////////////////////////////
 
 /**
- * Checks whether \a cp is a word character, that is an alphanumeric or \c _
+ * Checks whether \a cp is a word character, that is an alphanumeric or `_`
  * character.  Note that this function is locale sensitive.
  *
  * @param cp The code-point to check.
@@ -69,8 +69,8 @@ static inline bool cp_is_word_char( char32_t cp ) {
 
 /**
  * Checks whether the character at \a curr is the beginning of a word.  This
- * function exists because POSIX regular expressions don't support \c \\b
- * (match a word boundary).
+ * function exists because POSIX regular expressions don't support `\b` (match
+ * a word boundary).
  *
  * @param s The UTF-8 encoded string to check within.
  * @param curr A pointer to the first byte of the UTF-8 encoded character to

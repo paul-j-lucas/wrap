@@ -529,7 +529,7 @@ int main( int argc, char const *argv[] ) {
  * Gets the next character from the input.
  *
  * @param ppc A pointer to the pointer to character to advance.
- * @return Returns said character or \c EOF.
+ * @return Returns said character or `EOF`.
  */
 NODISCARD
 static int buf_getc( char const **ppc ) {
@@ -589,7 +589,7 @@ read_line:
  *
  * @param ppc A pointer to the pointer to character to advance.
  * @param utf8c The buffer to put the UTF-8 bytes into.
- * @return Returns said code-point or \c CP_EOF.
+ * @return Returns said code-point or `CP_EOF`.
  */
 NODISCARD
 static char32_t buf_getcp( char const **ppc, utf8c_t utf8c ) {
@@ -797,8 +797,8 @@ static void init( int argc, char const *argv[] ) {
 /**
  * Adjusts wrap's indent, hang-indent, and line-width for each Markdown line.
  *
- * @return Returns `true` if we're to proceed or \c false if another line
- * should be read.
+ * @return Returns `true` if we're to proceed or `false` if another line should
+ * be read.
  */
 NODISCARD
 static bool markdown_adjust( void ) {

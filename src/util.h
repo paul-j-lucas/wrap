@@ -880,7 +880,7 @@ inline bool true_or_set( bool *flag ) {
  * Checks the flag: if `true`, resets the flag to `false`.
  *
  * @param flag A pointer to the Boolean flag to be tested and, if `true`, set
- * to \c false.
+ * to `false`.
  * @return Returns `true` only if \a *flag is `true`.
  *
  * @sa true_or_set()

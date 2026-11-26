@@ -118,8 +118,11 @@ struct md_state {
 
   /**
    * Only when \ref line_type is #MD_FOOTNOTE_DEF, this indicates whether the
-   * footnote has additional text on the _same_ line beyond the marker.  For
-   * example, in:
+   * footnote has additional text on the _same_ line beyond the marker.
+   *
+   * @par Example
+   * @parblock
+   * For example, in:
    *
    *      [^1]: This is a footnote.
    *
@@ -133,6 +136,7 @@ struct md_state {
    *          ultricies sit, magna tincidunt.
    *
    * this would be `false`.
+   * @endparblock
    */
   bool        footnote_def_has_text;
 
@@ -150,10 +154,12 @@ struct md_state {
 void markdown_init( void );
 
 /**
- * Parses a line of Markdown text.  Note that this isn't a full Markdown parser
- * since it only really classifies entire lines of text.  Wrapping text only
- * needs to parse block elements (headers, lists, code blocks, horizontal
- * rules) and not span elements (links, emphasis, inline code).
+ * Parses a line of Markdown text.
+ *
+ * @remarks This isn't a full Markdown parser since it only really classifies
+ * entire lines of text.  Wrapping text only needs to parse block elements
+ * (headers, lists, code blocks, horizontal rules) and not span elements
+ * (links, emphasis, inline code).
  *
  * @param s The null-terminated string to parse.
  * @return Returns a pointer to the current Markdown state.
