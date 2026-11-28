@@ -1,5 +1,11 @@
+2026-11-28  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
+
+   * wrapc.1, options.c: Added Lean.
+
 2026-11-26  Paul J. Lucas <7366785+paul-j-lucas@users.noreply.github.com>
 
+   * src/Makefile.am: Added --compiler=$(CC).
+   * configure.ac: Updated.
    * markdown.c, markdown.h, wrap.c, wrapc.c: Can now wrap Markdown blockquotes
      (`>`) inside comments.
    * src/Makefile.am, config_file.c, symbol-tidy.toml, util.c, util.h, wrap.c,
