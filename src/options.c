@@ -73,10 +73,11 @@ static char const   COMMENT_CHARS_DEFAULT[] =
             //    OCaml, Pascal
   "(:" ","  // XQuery
   "*>" ","  // COBOL 2002
-  "--" ","  // Ada, AppleScript, Eiffel, Haskell, Lua, SQL, VHDL
+  "--" ","  // Ada, AppleScript, Eiffel, Haskell, Lean, Lua, SQL, VHDL
   "/*" ","  // C, Objective C, C#, C++, D, Go, Kotlin, Java, Maxima, Pike,
             //    PL/I, Pure, Rust, Scala, SQL, Swift
   "/+" ","  // D
+  "/-" ","  // Lean
   "//" ","  // C, Objective C, C#, C++, D, F#, Go, Kotlin, Java, Pike, Pure,
             //    Rust, Scala, Swift, Zig
   ";"  ","  // Assembly, Clojure, Lisp, Scheme
